@@ -81,6 +81,12 @@
 			   Update Spout library to version 2.007.018
 			   Change project name from SpoutVideoAudio to VideoAudioPlayer
 	06.10.26 - Rebuild /MD Version 3.0.0.2
+	02.11.26 - Update for revised ofxWinDialog
+			   Add version number to Help > About
+			   Change Adjust dialog Segoe UI font size from 9 to 11
+			   Draw() - test only m_pipein for not initialized
+			   to allow for videos without audio on initial open
+			   Rebuild /MD Version 3.0.0.3
 
 
 	Copyright (C) 2026 Lynn Jarvis.
@@ -255,7 +261,7 @@ void ofApp::setup(){
 	//
 	adjust = new ofxWinDialog(this, m_hInstance, m_hWnd, "Adjust");
 	adjust->SetIcon(m_hIcon);
-	adjust->SetFont("Segoe UI", 9);
+	adjust->SetFont("Segoe UI", 11);
 	adjust->AppDialogFunction(&ofApp::AdjustCallback);
 	// Create adjust controls
 	CreateAdjustDialog();
@@ -323,7 +329,7 @@ void ofApp::draw()
 	ofSetColor(255);
 
 	// If not initialized
-	if (!m_pipein || !m_audioPipe) {
+	if (!m_pipein) {
 		ofBackground(0, 20, 70); // Dark steel blue
 		std::string str = "DRAG AND DROP VIDEOS HERE";
 		// Get the width of the string
@@ -1433,7 +1439,8 @@ void ofApp::appMenuFunction(string title, bool bChecked)
 		result = ofSystemLoadDialog("Select a video file", false, str.c_str());
 		if (result.bSuccess) {
 			if(OpenVideo(result.filePath)) {
-				OpenSender();
+				if(!OpenSender())
+					printf("OpenSender failed\n");
 			}
 		}
 	}
@@ -1660,6 +1667,25 @@ void ofApp::appMenuFunction(string title, bool bChecked)
 
 	if (title == "About") {
 
+		char tmp[MAX_PATH]{};
+		DWORD dwSize = 0;
+		DWORD dummy = 0;
+
+		// Get product version number
+		if (GetModuleFileNameA(NULL, tmp, MAX_PATH)) {
+			dwSize = GetFileVersionInfoSizeA(tmp, &dummy);
+			if (dwSize > 0) {
+				vector<BYTE> data(dwSize);
+				if (GetFileVersionInfoA(tmp, NULL, dwSize, &data[0])) {
+					LPVOID pvProductVersion = NULL;
+					unsigned int iProductVersionLen = 0;
+					if (VerQueryValueA(&data[0], ("\\StringFileInfo\\080904E4\\ProductVersion"), &pvProductVersion, &iProductVersionLen)) {
+						sprintf_s(tmp, MAX_PATH, "%s\n", (char*)pvProductVersion);
+					}
+				}
+			}
+		}
+
 		// NDI library version number (dll)
 		std::string NDIversion = ndiSender.GetNDIversion();
 		NDIversion = NDIversion.substr(NDIversion.length()-8, 8);
@@ -1667,6 +1693,9 @@ void ofApp::appMenuFunction(string title, bool bChecked)
 		// Spout version
 		std::string about = "              Spout and NDI sender with video and audio\n";
 		about += "                   using Openframeworks and FFmpeg\n";
+		about += "                                  Version ";
+		about += tmp;
+		about += "\n";
 		about += "                           Spout - Version ";
 		about += GetSDKversion();
 		about += "\n";
